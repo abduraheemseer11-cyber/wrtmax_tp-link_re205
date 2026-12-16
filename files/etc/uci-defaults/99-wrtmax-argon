@@ -1,0 +1,8 @@
+#!/bin/sh
+uci -q batch <<'UCI'
+set luci.themes.Argon='/luci-static/argon'
+set luci.main.mediaurlbase='/luci-static/argon'
+delete luci.themes.WrtMax
+commit luci
+UCI
+exit 0
