@@ -24,12 +24,14 @@ return view.extend({
 					} }, label);
 				};
 				t.appendChild(E('tr', {}, [
-					E('td', {}, s.name), E('td', {}, s.running ? 'Running' : 'Not running'), E('td', {}, s.enabled ? 'Enabled' : 'Disabled'),
-					E('td', { 'class': 'wm-btns' }, [
+					E('td', {}, s.name),
+					E('td', {}, s.running ? 'Running' : 'Not running'),
+					E('td', {}, s.enabled ? 'Enabled' : 'Disabled'),
+					E('td', {}, E('div', { 'class': 'wm-btns' }, [
 						b('restart', 'Restart', 'cbi-button-apply'),
 						s.running ? b('stop', 'Stop', 'cbi-button-reset') : b('start', 'Start', 'cbi-button-save'),
 						s.enabled ? b('disable', 'Disable', 'cbi-button-reset') : b('enable', 'Enable', 'cbi-button-save')
-					])
+					]))
 				]));
 			});
 			box.appendChild(t);
