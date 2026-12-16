@@ -1,6 +1,5 @@
 {#
-  WrtMax login page. Posts luci_username / luci_password to LuCI's dispatcher,
-  which authenticates against rpcd and creates the session.
+  WrtMax login page (Argon-style glass card).
 -#}
 {%
   http.prepare_content('text/html; charset=UTF-8');
@@ -16,11 +15,13 @@
 <link rel="icon" type="image/png" href="/luci-static/wrtmax/logo.png">
 </head>
 <body>
-<main class="pane">
+<main class="wrap">
   <form class="card" method="post">
-    <img src="/luci-static/wrtmax/logo.png" alt="WrtMax" width="148" height="148">
-    <h1>Authorization Required</h1>
-    <p class="lead">Sign in to manage your TP-Link RE205</p>
+    <div class="brand">
+      <img src="/luci-static/wrtmax/logo.png" alt="WrtMax" width="112" height="112">
+      <h1>WrtMax</h1>
+      <p class="lead">Sign in to manage your TP-Link RE205</p>
+    </div>
 {% if (fuser): %}
     <p class="err" role="alert">Invalid username and/or password! Please try again.</p>
 {% endif %}
@@ -38,21 +39,9 @@
       </button>
     </div>
     <button class="go" type="submit">Log in</button>
+    <p class="foot">WrtMax Firmware Solutions · 776 538 297</p>
   </form>
 </main>
-<aside class="art" aria-hidden="true">
-  <svg viewBox="0 0 600 800" preserveAspectRatio="xMidYMid slice">
-    <g stroke="#c4b5fd" stroke-opacity=".28" fill="none">
-      <path d="M60 110 210 60 340 190 520 110 560 300 410 380 340 190 180 300 210 60M60 110l120 190-110 180 200 40-90-220M270 520l140-140 130 220-190 110-80-190M70 480l90 250 190-20M540 600l20-300M410 380l-140 140"/>
-    </g>
-    <g fill="#ddd6fe">
-      <circle cx="60" cy="110" r="5"/><circle cx="210" cy="60" r="7"/><circle cx="340" cy="190" r="9"/><circle cx="520" cy="110" r="5"/>
-      <circle cx="560" cy="300" r="7"/><circle cx="410" cy="380" r="11"/><circle cx="180" cy="300" r="7"/><circle cx="70" cy="480" r="6"/>
-      <circle cx="270" cy="520" r="9"/><circle cx="540" cy="600" r="7"/><circle cx="350" cy="710" r="6"/><circle cx="160" cy="730" r="5"/>
-    </g>
-    <path d="M300 90l70 40v80l-70 40-70-40v-80zM470 450l55 32v64l-55 32-55-32v-64zM140 550l45 26v52l-45 26-45-26v-52z" fill="#8b5cf6" fill-opacity=".12" stroke="#a78bfa" stroke-opacity=".35"/>
-  </svg>
-</aside>
 <script>
 document.getElementById('eye').addEventListener('click', function() {
 	var p = document.getElementById('p'), show = p.type === 'password';
