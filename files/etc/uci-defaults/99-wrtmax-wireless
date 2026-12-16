@@ -1,0 +1,5 @@
+#!/bin/sh
+# If the radios are not registered yet, the ieee80211 hotplug hook
+# (/etc/hotplug.d/ieee80211/99-wrtmax) finishes the job when they appear.
+/bin/sh /usr/lib/wrtmax/wireless-defaults.sh || true
+exit 0

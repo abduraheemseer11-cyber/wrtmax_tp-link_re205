@@ -1,0 +1,54 @@
+#!/bin/sh
+# WrtMax firewall: one zone (lan), input REJECT, four explicit allow rules.
+
+# Drop every stock zone, rule, forwarding and redirect, then rebuild.
+for t in zone rule forwarding redirect; do
+	while uci -q delete "firewall.@${t}[0]"; do :; done
+done
+uci -q get firewall.@defaults[0] >/dev/null || uci add firewall defaults >/dev/null
+
+uci -q batch <<'UCI'
+set firewall.@defaults[0].input='REJECT'
+set firewall.@defaults[0].output='ACCEPT'
+set firewall.@defaults[0].forward='REJECT'
+set firewall.@defaults[0].synflood_protect='1'
+set firewall.@defaults[0].drop_invalid='1'
+set firewall.@defaults[0].disable_ipv6='1'
+set firewall.lan=zone
+set firewall.lan.name='lan'
+add_list firewall.lan.network='lan'
+set firewall.lan.input='REJECT'
+set firewall.lan.output='ACCEPT'
+set firewall.lan.forward='ACCEPT'
+set firewall.wrtmax_ssh=rule
+set firewall.wrtmax_ssh.name='WrtMax-Allow-SSH'
+set firewall.wrtmax_ssh.src='lan'
+set firewall.wrtmax_ssh.proto='tcp'
+set firewall.wrtmax_ssh.dest_port='22'
+set firewall.wrtmax_ssh.family='ipv4'
+set firewall.wrtmax_ssh.target='ACCEPT'
+set firewall.wrtmax_http=rule
+set firewall.wrtmax_http.name='WrtMax-Allow-HTTP'
+set firewall.wrtmax_http.src='lan'
+set firewall.wrtmax_http.proto='tcp'
+set firewall.wrtmax_http.dest_port='80'
+set firewall.wrtmax_http.family='ipv4'
+set firewall.wrtmax_http.target='ACCEPT'
+set firewall.wrtmax_https=rule
+set firewall.wrtmax_https.name='WrtMax-Allow-HTTPS'
+set firewall.wrtmax_https.src='lan'
+set firewall.wrtmax_https.proto='tcp'
+set firewall.wrtmax_https.dest_port='443'
+set firewall.wrtmax_https.family='ipv4'
+set firewall.wrtmax_https.target='ACCEPT'
+set firewall.wrtmax_tftp=rule
+set firewall.wrtmax_tftp.name='WrtMax-Allow-TFTP'
+set firewall.wrtmax_tftp.src='lan'
+set firewall.wrtmax_tftp.proto='udp'
+set firewall.wrtmax_tftp.dest_port='69'
+set firewall.wrtmax_tftp.family='ipv4'
+set firewall.wrtmax_tftp.target='ACCEPT'
+UCI
+
+uci commit firewall
+exit 0

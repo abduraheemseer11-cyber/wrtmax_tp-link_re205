@@ -1,0 +1,52 @@
+name: Build WrtMax firmware
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+    paths-ignore: ['**.md']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential file gawk gettext git \
+            libncurses-dev python3 rsync unzip wget zstd xz-utils curl dash
+
+      - name: Run backend and defaults tests
+        run: python3 tests/test_backend.py
+
+      - name: Build firmware
+        run: bash scripts/build.sh
+
+      - name: Upload firmware
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wrtmax-re205-v3-firmware
+          if-no-files-found: error
+          path: |
+            output/*.bin
+            output/*.sha256
+            output/*.manifest
+
+      - name: Upload build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wrtmax-build-logs
+          if-no-files-found: warn
+          path: |
+            output/build.log
+            output/profiles.txt

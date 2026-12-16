@@ -1,0 +1,404 @@
+#!/bin/sh
+# rpcd exec plugin for WrtMax: Quick Setup, logs, diagnostics, services, TFTP.
+# Every user-supplied value is validated here; nothing is passed to eval.
+
+CFG_DIR="${WRTMAX_CFG_DIR:-/etc/config}"
+INIT_DIR="${WRTMAX_INIT_DIR:-/etc/init.d}"
+
+ok()   { printf '{"ok":true}\n'; exit 0; }
+fail() { printf '{"ok":false,"error":"%s"}\n' "$(printf '%s' "$1" | json_escape)"; exit 0; }
+
+json_escape() {
+	tr -d '\000-\010\013-\037' | awk '
+		{ gsub(/\\/, "\\\\"); gsub(/"/, "\\\""); gsub(/\t/, "\\t")
+		  printf "%s%s", (NR > 1 ? "\\n" : ""), $0 }'
+}
+q() { printf '"%s"' "$(printf '%s' "$1" | json_escape)"; }
+
+arg() { printf '%s' "$INPUT" | jsonfilter -e "@.$1" 2>/dev/null; }
+get() { uci -q get "$1"; }
+
+radio_for_band() {
+	uci -q show wireless | sed -n "s/^wireless\.\([^.]*\)\.band='$1'\$/\1/p" | head -n1
+}
+
+valid_ipv4() {
+	printf '%s\n' "$1" | awk -F. 'NR > 1 || NF != 4 { exit 1 }
+		{ for (i = 1; i <= 4; i++) if ($i !~ /^(0|[1-9][0-9]?[0-9]?)$/ || $i > 255) exit 1
+		  if ($1 == 0 || $1 == 127 || $1 >= 224) exit 1 }'
+}
+valid_host_addr() {
+	awk -v ip="$1" -v nm="$2" 'BEGIN {
+		split(ip, a, "."); split(nm, m, "."); zero = 1; ones = 1
+		for (i = 1; i <= 4; i++) {
+			span = 256 - m[i]; h = a[i] % span
+			if (h != 0) zero = 0
+			if (h != span - 1) ones = 0
+		}
+		exit (zero || ones) }'
+}
+valid_netmask() {
+	case "$1" in
+		255.0.0.0|255.255.0.0|255.255.240.0|255.255.248.0|255.255.252.0|255.255.254.0|255.255.255.0|255.255.255.128|255.255.255.192|255.255.255.224|255.255.255.240) return 0 ;;
+	esac
+	return 1
+}
+valid_ssid() {
+	local n
+	n=$(printf '%s' "$1" | wc -c)
+	[ "$n" -ge 1 ] && [ "$n" -le 32 ] || return 1
+	[ "$(printf '%s' "$1" | tr -d '\000-\037\177' | wc -c)" -eq "$n" ]
+}
+valid_key() {
+	local n
+	n=$(printf '%s' "$1" | wc -c)
+	[ "$n" -ge 8 ] && [ "$n" -le 63 ] || return 1
+	[ "$(printf '%s' "$1" | LC_ALL=C tr -cd ' -~' | wc -c)" -eq "$n" ]
+}
+
+qs_get() {
+	local r2 r5 vlan net prot=0 guests
+	r2=$(radio_for_band 2g); r5=$(radio_for_band 5g)
+	net=$(get wireless.wrtmax_2g.network); [ -n "$net" ] || net=$(get wireless.wrtmax_5g.network)
+	vlan=""
+	case "$net" in VLAN[0-9]*) vlan="${net#VLAN}" ;; esac
+	[ "$(get wireless.wrtmax_2g.encryption)" = psk2 ] && prot=1
+	guests=$(get wireless.wrtmax_meta.guests)
+	printf '{"ipaddr":%s,"netmask":%s,"mode":%s,"ssid_2g":%s,"ssid_5g":%s,"channel_2g":%s,"channel_5g":%s,"guests":%s,"vlan_id":%s,"protected":%s,"up_band":%s,"up_ssid":%s,"up_wds":%s}\n' \
+		"$(q "$(get network.lan.ipaddr | cut -d/ -f1)")" "$(q "$(get network.lan.netmask)")" \
+		"$(q "$(get wireless.wrtmax_meta.mode || echo ap)")" \
+		"$(q "$(get wireless.wrtmax_2g.ssid)")" "$(q "$(get wireless.wrtmax_5g.ssid)")" \
+		"$(q "$(get "wireless.$r2.channel")")" "$(q "$(get "wireless.$r5.channel")")" \
+		"$(q "${guests:-0}")" "$(q "$vlan")" "$prot" \
+		"$(q "$(get wireless.wrtmax_meta.up_band)")" "$(q "$(get wireless.wrtmax_sta.ssid)")" \
+		"$(q "$(get wireless.wrtmax_sta.wds)")"
+}
+
+set_security() { # section key
+	if [ -n "$2" ]; then
+		uci set "wireless.$1.encryption=psk2"
+		uci set "wireless.$1.key=$2"
+	else
+		uci set "wireless.$1.encryption=none"
+		uci -q delete "wireless.$1.key" || true
+	fi
+}
+
+remove_managed_vlan() {
+	local s
+	for s in $(uci -q show network | sed -n "s/^network\.\([^.]*\)\.wrtmax_vlan='1'\$/\1/p"); do
+		uci -q delete "network.$s"
+	done
+}
+
+qs_save() {
+	local ip mask mode ssid c2 c5 guests vlan_on vid prot key up_band up_ssid up_key up_wds apply
+	ip=$(arg ipaddr); mask=$(arg netmask); mode=$(arg mode); ssid=$(arg ssid)
+	c2=$(arg channel_2g); c5=$(arg channel_5g); guests=$(arg guests)
+	vlan_on=$(arg vlan_enabled); vid=$(arg vlan_id)
+	prot=$(arg protected); key=$(arg key)
+	up_band=$(arg up_band); up_ssid=$(arg up_ssid); up_key=$(arg up_key); up_wds=$(arg up_wds)
+	apply=$(arg apply)
+
+	# ---- validate everything before the first uci write
+	valid_ipv4 "$ip" || fail "Invalid IPv4 address"
+	valid_netmask "$mask" || fail "Invalid IPv4 netmask"
+	valid_host_addr "$ip" "$mask" || fail "The IPv4 address is the network or broadcast address of this subnet"
+	case "$mode" in ap|ap_wds|client|repeater) ;; *) fail "Invalid mode" ;; esac
+	[ -z "$ssid" ] || valid_ssid "$ssid" || fail "SSID must be 1-32 bytes without control characters"
+	case "$c2" in 1|2|3|4|5|6|7|8|9|10|11) ;; *) fail "Invalid 2.4 GHz channel for CA" ;; esac
+	case "$c5" in 36|40|44|48|52|56|60|64|100|104|108|112|116|132|136|140|144|149|153|157|161|165) ;; *) fail "Invalid 5 GHz channel for CA" ;; esac
+	case "$guests" in 0|1|2|3|4) ;; *) fail "Invalid number of guest networks" ;; esac
+	if [ "$vlan_on" = 1 ]; then
+		case "$vid" in ''|*[!0-9]*|0*|?????*) fail "VLAN ID must be a number from 1 to 4094" ;; esac
+		[ "$vid" -le 4094 ] || fail "VLAN ID must be a number from 1 to 4094"
+		case "$mode" in client|repeater) fail "VLAN is available in Access Point modes only" ;; esac
+	fi
+	if [ "$prot" = 1 ]; then
+		valid_key "$key" || [ -z "$key" -a "$(get wireless.wrtmax_2g.encryption)" = psk2 ] || fail "Wi-Fi password must be 8-63 printable ASCII characters"
+		[ -n "$key" ] || key=$(get wireless.wrtmax_2g.key)
+	else
+		key=""
+	fi
+	local i g_ssid g_key
+	i=1
+	while [ "$i" -le "$guests" ]; do
+		g_ssid=$(arg "guest${i}_ssid"); g_key=$(arg "guest${i}_key")
+		[ -z "$g_ssid" ] || valid_ssid "$g_ssid" || fail "Guest $i: SSID must be 1-32 bytes"
+		[ -z "$g_key" ] || valid_key "$g_key" || fail "Guest $i: password must be 8-63 printable ASCII characters"
+		i=$((i + 1))
+	done
+	case "$mode" in client|repeater)
+		case "$up_band" in 2g|5g) ;; *) fail "Select the upstream band" ;; esac
+		valid_ssid "$up_ssid" || fail "Enter the upstream network SSID"
+		if [ -z "$up_key" ] && [ "$(arg up_open)" != 1 ]; then
+			up_key=$(get wireless.wrtmax_sta.key)
+			[ -n "$up_key" ] || fail "Enter the upstream password, or mark the upstream network as open"
+		fi
+		[ -z "$up_key" ] || valid_key "$up_key" || fail "Upstream password must be 8-63 printable ASCII characters"
+	esac
+	[ "$mode" = client ] && [ "$guests" != 0 ] && fail "Guest networks are not available in Client mode"
+	# MT7628 (mt7603 driver) supports 4 interfaces on one radio.
+	local max_guests=4
+	[ "$mode" = client ] && max_guests=0
+
+	local r2 r5
+	r2=$(radio_for_band 2g); r5=$(radio_for_band 5g)
+	[ -n "$r2" ] && [ -n "$r5" ] || fail "Both wireless radios must be present"
+	uci -q get wireless.wrtmax_2g >/dev/null && uci -q get wireless.wrtmax_5g >/dev/null || fail "WrtMax wireless sections are missing; run a factory reset"
+
+	local bak f
+	bak=$(mktemp -d /tmp/wrtmax-qs.XXXXXX) || fail "Cannot create a backup directory"
+	for f in network wireless firewall; do cp "$CFG_DIR/$f" "$bak/$f"; done
+
+	(
+		set -e
+		uci -q delete network.lan.ipaddr || true
+		uci set "network.lan.ipaddr=$ip"
+		uci set "network.lan.netmask=$mask"
+
+		# VLAN: br-lan.<id>  ->  Pro<id> (bridge)  ->  VLAN<id> (proto none)
+		remove_managed_vlan
+		net=lan
+		if [ "$vlan_on" = 1 ]; then
+			for n in "VLAN$vid"; do
+				! uci -q get "network.$n" >/dev/null || exit 3
+			done
+			uci set network.wrtmax_vlandev=device
+			uci set network.wrtmax_vlandev.wrtmax_vlan=1
+			uci set network.wrtmax_vlandev.type=8021q
+			uci set network.wrtmax_vlandev.ifname=br-lan
+			uci set "network.wrtmax_vlandev.vid=$vid"
+			uci set "network.wrtmax_vlandev.name=br-lan.$vid"
+			uci set network.wrtmax_vlanbr=device
+			uci set network.wrtmax_vlanbr.wrtmax_vlan=1
+			uci set network.wrtmax_vlanbr.type=bridge
+			uci set "network.wrtmax_vlanbr.name=Pro$vid"
+			uci add_list "network.wrtmax_vlanbr.ports=br-lan.$vid"
+			uci set network.wrtmax_vlanbr.ipv6=0
+			uci set network.wrtmax_vlanbr.bridge_empty=1
+			uci set "network.VLAN$vid=interface"
+			uci set "network.VLAN$vid.wrtmax_vlan=1"
+			uci set "network.VLAN$vid.proto=none"
+			uci set "network.VLAN$vid.device=Pro$vid"
+			net="VLAN$vid"
+		fi
+
+		# Remove what a previous Client/Repeater or guest setup created.
+		uci -q delete wireless.wrtmax_sta.disabled || true
+		for g in 1 2 3 4; do
+			uci -q delete "wireless.wrtmax_guest${g}_2g" || true
+			uci -q delete "wireless.wrtmax_guest${g}_5g" || true
+		done
+		uci -q delete network.wwan || true
+		uci -q delete network.repeater_bridge || true
+		uci -q del_list firewall.lan.network=wwan || true
+
+		uci set "wireless.$r2.channel=$c2"
+		uci set "wireless.$r5.channel=$c5"
+		# Channel 165 has no 40 MHz pair.
+		if [ "$c5" = 165 ]; then uci set "wireless.$r5.htmode=VHT20"; else uci set "wireless.$r5.htmode=VHT40"; fi
+
+		ap_off=0; [ "$mode" = client ] && ap_off=1
+		for b in 2g 5g; do
+			s="wrtmax_$b"
+			[ -z "$ssid" ] || uci set "wireless.$s.ssid=$ssid"
+			uci set "wireless.$s.network=$net"
+			uci set "wireless.$s.disabled=$ap_off"
+			set_security "$s" "$key"
+			if [ "$mode" = ap_wds ] || { [ "$mode" = ap ] && [ "$b" = 5g ]; }; then
+				uci set "wireless.$s.wds=1"
+			else
+				uci -q delete "wireless.$s.wds" || true
+			fi
+		done
+
+		limit2=3   # main + 3 guests = 4 BSS on MT7628
+		[ "$mode" = repeater ] && [ "$up_band" = 2g ] && limit2=2
+		g=1
+		while [ "$g" -le "$guests" ] && [ "$g" -le "$max_guests" ]; do
+			gs=$(arg "guest${g}_ssid") || gs=""; gk=$(arg "guest${g}_key") || gk=""
+			[ -n "$gk" ] || gk="$key"
+			for b in 2g 5g; do
+				[ "$b" = 2g ] && [ "$g" -gt "$limit2" ] && continue
+				if [ "$b" = 2g ]; then dev=$r2; else dev=$r5; fi
+				name="$gs"
+				[ -n "$name" ] || name="$(uci -q get "wireless.wrtmax_$b.ssid" | cut -c1-25)_Guest$g"
+				s="wrtmax_guest${g}_$b"
+				uci set "wireless.$s=wifi-iface"
+				uci set "wireless.$s.device=$dev"
+				uci set "wireless.$s.mode=ap"
+				uci set "wireless.$s.network=$net"
+				uci set "wireless.$s.ssid=$name"
+				uci set "wireless.$s.isolate=1"
+				set_security "$s" "$gk"
+			done
+			g=$((g + 1))
+		done
+
+		case "$mode" in
+		client|repeater)
+			if [ "$up_band" = 2g ]; then dev=$r2; else dev=$r5; fi
+			uci set "wireless.$dev.channel=auto"
+			uci -q delete wireless.wrtmax_sta || true
+			uci set wireless.wrtmax_sta=wifi-iface
+			uci set "wireless.wrtmax_sta.device=$dev"
+			uci set wireless.wrtmax_sta.mode=sta
+			uci set "wireless.wrtmax_sta.ssid=$up_ssid"
+			set_security wrtmax_sta "$up_key"
+			if [ "$up_wds" = 1 ]; then
+				uci set wireless.wrtmax_sta.wds=1
+				uci set wireless.wrtmax_sta.network=lan
+			else
+				uci set wireless.wrtmax_sta.network=wwan
+				uci set network.wwan=interface
+				uci set network.wwan.proto=dhcp
+				uci set network.repeater_bridge=interface
+				uci set network.repeater_bridge.proto=relay
+				uci add_list network.repeater_bridge.network=lan
+				uci add_list network.repeater_bridge.network=wwan
+				uci add_list firewall.lan.network=wwan
+			fi
+			;;
+		*)
+			uci -q delete wireless.wrtmax_sta || true
+			;;
+		esac
+
+		uci set wireless.wrtmax_meta=wrtmax
+		uci set "wireless.wrtmax_meta.mode=$mode"
+		uci set "wireless.wrtmax_meta.guests=$guests"
+		case "$mode" in
+			client|repeater) uci set "wireless.wrtmax_meta.up_band=$up_band" ;;
+			*) uci -q delete wireless.wrtmax_meta.up_band || true ;;
+		esac
+
+		uci commit network
+		uci commit wireless
+		uci commit firewall
+	)
+	local rc=$?
+	if [ "$rc" -ne 0 ]; then
+		for f in network wireless firewall; do
+			uci -q revert "$f"
+			cp "$bak/$f" "$CFG_DIR/$f"
+		done
+		rm -rf "$bak"
+		[ "$rc" = 3 ] && fail "An interface named VLAN$vid already exists and was not created by WrtMax"
+		fail "Writing the configuration failed; previous settings were restored"
+	fi
+	rm -rf "$bak"
+
+	if [ "$apply" = 1 ]; then
+		# Detached and delayed, so this reply reaches the browser first.
+		( sleep 2
+		  "$INIT_DIR/network" reload
+		  wifi reload
+		  "$INIT_DIR/firewall" reload
+		) </dev/null >/dev/null 2>&1 &
+	fi
+	ok
+}
+
+text() {
+	local out
+	case "$(arg kind)" in
+		syslog)    out=$(logread 2>&1 | tail -n 400) ;;
+		dmesg)     out=$(dmesg 2>&1 | tail -n 400) ;;
+		processes) out=$(top -b -n 1 2>&1) ;;
+		routes)    out=$(echo "# ip -4 route show table all"; ip -4 route show table all 2>&1; echo; echo "# ip -4 neigh show"; ip -4 neigh show 2>&1) ;;
+		firewall)  out=$(nft list ruleset 2>&1; echo; echo "# Listening sockets"; netstat -lntup 2>&1) ;;
+		*) fail "Unknown log type" ;;
+	esac
+	printf '{"ok":true,"text":%s}\n' "$(q "$out")"
+}
+
+diag() {
+	local tool host out
+	tool=$(arg tool); host=$(arg host)
+	case "$host" in ''|-*|*[!A-Za-z0-9.:_-]*) fail "Enter a valid hostname or IP address" ;; esac
+	[ "${#host}" -le 253 ] || fail "Hostname is too long"
+	case "$tool" in
+		ping)       out=$(ping -c 4 -W 2 "$host" 2>&1) ;;
+		traceroute) out=$(traceroute -q 1 -w 1 -m 15 "$host" 2>&1) ;;
+		nslookup)   out=$(nslookup "$host" 2>&1) ;;
+		*) fail "Unknown tool" ;;
+	esac
+	printf '{"ok":true,"text":%s}\n' "$(q "$out")"
+}
+
+services() {
+	local f n en run sep=""
+	printf '{"ok":true,"services":['
+	for f in "$INIT_DIR"/*; do
+		[ -x "$f" ] || continue
+		n="${f##*/}"
+		case "$n" in boot|done|umount|sysfixtime|urandom_seed|gpio_switch) continue ;; esac
+		en=false; "$f" enabled 2>/dev/null && en=true
+		run=false; "$f" running 2>/dev/null && run=true
+		printf '%s{"name":%s,"enabled":%s,"running":%s}' "$sep" "$(q "$n")" "$en" "$run"
+		sep=,
+	done
+	printf ']}\n'
+}
+
+service_action() {
+	local n a
+	n=$(arg name); a=$(arg action)
+	case "$n" in ''|*[!A-Za-z0-9_.-]*|.*) fail "Invalid service name" ;; esac
+	[ -x "$INIT_DIR/$n" ] || fail "Service not found"
+	case "$a" in start|stop|restart|enable|disable) ;; *) fail "Invalid action" ;; esac
+	case "$n:$a" in
+		network:stop|network:disable|rpcd:stop|rpcd:disable|rpcd:restart|uhttpd:stop|uhttpd:disable|uhttpd:restart|firewall:stop|firewall:disable|ubus:*)
+			fail "This action would lock you out or expose the device, so it is blocked here" ;;
+	esac
+	"$INIT_DIR/$n" "$a" </dev/null >/dev/null 2>&1 || fail "The service returned an error"
+	ok
+}
+
+tftp_get() {
+	local en root files="" sep="" f
+	en=$(get 'dhcp.@dnsmasq[0].enable_tftp'); root=$(get 'dhcp.@dnsmasq[0].tftp_root')
+	if [ -d "$root" ]; then
+		for f in "$root"/*; do
+			[ -f "$f" ] || continue
+			files="$files$sep{\"name\":$(q "${f##*/}"),\"size\":$(wc -c < "$f" | tr -d ' ')}"
+			sep=,
+		done
+	fi
+	printf '{"ok":true,"enabled":%s,"root":%s,"files":[%s]}\n' \
+		"$([ "$en" = 1 ] && echo true || echo false)" "$(q "$root")" "$files"
+}
+
+tftp_set() {
+	local en
+	en=$(arg enabled)
+	case "$en" in 0|1) ;; *) fail "Invalid value" ;; esac
+	uci set "dhcp.@dnsmasq[0].enable_tftp=$en"
+	uci commit dhcp
+	mkdir -p "$(get 'dhcp.@dnsmasq[0].tftp_root')"
+	"$INIT_DIR/dnsmasq" restart </dev/null >/dev/null 2>&1
+	ok
+}
+
+case "$1" in
+list)
+	cat <<'JSON'
+{"qs_get":{},
+"qs_save":{"ipaddr":"str","netmask":"str","mode":"str","ssid":"str","channel_2g":"str","channel_5g":"str","guests":"str","guest1_ssid":"str","guest1_key":"str","guest2_ssid":"str","guest2_key":"str","guest3_ssid":"str","guest3_key":"str","guest4_ssid":"str","guest4_key":"str","vlan_enabled":"str","vlan_id":"str","protected":"str","key":"str","up_band":"str","up_ssid":"str","up_key":"str","up_open":"str","up_wds":"str","apply":"str"},
+"text":{"kind":"str"},
+"diag":{"tool":"str","host":"str"},
+"services":{},
+"service_action":{"name":"str","action":"str"},
+"tftp_get":{},
+"tftp_set":{"enabled":"str"}}
+JSON
+	;;
+call)
+	read -r INPUT || true
+	case "$2" in
+		qs_get|qs_save|text|diag|services|service_action|tftp_get|tftp_set) "$2" ;;
+		*) fail "Unknown method" ;;
+	esac
+	;;
+esac

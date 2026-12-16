@@ -1,0 +1,11 @@
+{#
+  WrtMax theme header. The LuCI bootstrap header provides the document head and
+  the LuCI runtime; the WrtMax shell (sidebar, top bar, drawer) is then built by
+  resources/menu-wrtmax.js and styled by /luci-static/wrtmax/cascade.css.
+-#}
+{% include('themes/bootstrap/header') %}
+<script>
+	document.documentElement.setAttribute('data-darkmode', 'false');
+	document.body.classList.add('wrtmax');
+	document.addEventListener('DOMContentLoaded', function() { L.require('menu-wrtmax'); });
+</script>

@@ -1,0 +1,10 @@
+# One-time completion of the WrtMax wireless defaults for late-probing radios.
+[ "$ACTION" = "add" ] || exit 0
+[ -e /etc/wrtmax-wireless-done ] && exit 0
+(
+	lock /var/lock/wrtmax-wireless
+	if [ ! -e /etc/wrtmax-wireless-done ] && /bin/sh /usr/lib/wrtmax/wireless-defaults.sh; then
+		wifi reload
+	fi
+	lock -u /var/lock/wrtmax-wireless
+) &

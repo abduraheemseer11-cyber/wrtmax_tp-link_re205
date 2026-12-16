@@ -1,0 +1,10 @@
+#!/bin/sh /etc/rc.common
+# /tmp is a RAM disk, so the TFTP root has to exist again after every boot,
+# before dnsmasq (START=19) starts.
+START=18
+
+start() {
+	local root
+	root=$(uci -q get 'dhcp.@dnsmasq[0].tftp_root')
+	[ -n "$root" ] && mkdir -p "$root"
+}

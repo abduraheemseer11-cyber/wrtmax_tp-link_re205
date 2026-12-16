@@ -1,0 +1,29 @@
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;min-height:100dvh;display:grid;grid-template-columns:minmax(400px,42%) 1fr;background:#fff;color:#1f2937;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.pane{display:flex;align-items:center;justify-content:center;padding:32px}
+.card{width:100%;max-width:370px;display:flex;flex-direction:column}
+.card img{display:block;margin:0 auto 18px;width:148px;height:148px}
+h1{font-size:23px;font-weight:700;text-align:center}
+.lead{text-align:center;color:#6b7280;font-size:14px;margin:4px 0 22px}
+.err{background:#fef2f2;color:#991b1b;border:1px solid #fecaca;border-radius:9px;padding:9px 12px;font-size:14px;margin-bottom:16px}
+label{font-size:13px;font-weight:600;margin-bottom:6px}
+.in{position:relative;display:flex;align-items:center;margin-bottom:16px}
+.in>svg{position:absolute;left:13px;width:19px;height:19px;pointer-events:none}
+svg{stroke-linecap:round;stroke-linejoin:round}
+.in>svg,.in button svg{fill:none;stroke:#6b7280;stroke-width:1.8}
+.in input{width:100%;height:48px;padding:0 48px 0 42px;border:1px solid #e5e7eb;border-radius:10px;background:#f3f4f6;font:inherit;color:inherit;outline:none}
+.in input:focus{border-color:#7c3aed;background:#fff;box-shadow:0 0 0 3px #7c3aed22}
+.in button{position:absolute;right:3px;width:44px;height:42px;display:grid;place-items:center;border:0;background:none;border-radius:8px;cursor:pointer}
+.in button svg{width:21px;height:21px}
+.in button[aria-pressed=true] svg{stroke:#7c3aed}
+.go{height:48px;margin-top:8px;border:0;border-radius:10px;background:#7c3aed;color:#fff;font:600 16px system-ui,sans-serif;cursor:pointer}
+.go:hover{background:#6d28d9}
+.art{position:relative;background:radial-gradient(circle at 65% 30%,#5b16a8,#3b0a75 55%,#23044a);overflow:hidden}
+.art svg{position:absolute;inset:0;width:100%;height:100%}
+@media (max-width:820px){
+ body{display:flex;background:#f4f5f7}
+ .art{display:none}
+ .pane{flex:1;padding:20px 16px}
+ .card{max-width:420px;background:#fff;border:1px solid #7c3aed;border-radius:18px;padding:26px 20px 22px;box-shadow:0 8px 24px #3b0a7512}
+ .card img{width:128px;height:128px}
+}

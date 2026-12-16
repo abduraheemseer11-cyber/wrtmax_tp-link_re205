@@ -1,0 +1,21 @@
+# Added to the profile's default package set. A leading "-" removes a package.
+# The profile defaults (mt76 drivers, wpad-basic-mbedtls, dropbear, dnsmasq,
+# firewall4, ...) are kept unless listed here.
+luci-base
+luci-mod-admin-full
+luci-app-firewall
+luci-theme-bootstrap
+uhttpd
+uhttpd-mod-ubus
+libustream-mbedtls
+px5g-mbedtls
+rpcd-mod-rrdns
+relayd
+luci-theme-wrtmax
+luci-app-wrtmax
+
+# Not needed on a LAN-only, IPv4-only access point
+-ppp
+-ppp-mod-pppoe
+-odhcp6c
+-odhcpd-ipv6only

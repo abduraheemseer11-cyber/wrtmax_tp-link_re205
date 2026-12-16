@@ -1,0 +1,36 @@
+{
+	"admin/status/overview": {
+		"title": "Overview", "order": 1,
+		"action": { "type": "view", "path": "wrtmax/overview" },
+		"depends": { "acl": ["luci-app-wrtmax"] }
+	},
+	"admin/quick_setup": {
+		"title": "Quick Setup", "order": 15,
+		"action": { "type": "view", "path": "wrtmax/quick_setup" },
+		"depends": { "acl": ["luci-app-wrtmax"] }
+	},
+	"admin/nas": {
+		"title": "NAS", "order": 45,
+		"action": { "type": "view", "path": "wrtmax/nas" },
+		"depends": { "acl": ["luci-app-wrtmax"] }
+	},
+	"admin/traffic": {
+		"title": "Traffic Monitor", "order": 70,
+		"action": { "type": "view", "path": "wrtmax/traffic" },
+		"depends": { "acl": ["luci-app-wrtmax"] }
+	},
+	"admin/wrtmax": {
+		"title": "WrtMax", "order": 99,
+		"action": { "type": "firstchild" },
+		"depends": { "acl": ["luci-app-wrtmax"] }
+	},
+	"admin/wrtmax/firewall": { "title": "Firewall", "order": 1, "action": { "type": "view", "path": "wrtmax/firewall" } },
+	"admin/wrtmax/routes": { "title": "Routing Table", "order": 2, "action": { "type": "view", "path": "wrtmax/routes" } },
+	"admin/wrtmax/syslog": { "title": "System Log", "order": 3, "action": { "type": "view", "path": "wrtmax/syslog" } },
+	"admin/wrtmax/dmesg": { "title": "Kernel Log", "order": 4, "action": { "type": "view", "path": "wrtmax/dmesg" } },
+	"admin/wrtmax/processes": { "title": "System Processes", "order": 5, "action": { "type": "view", "path": "wrtmax/processes" } },
+	"admin/wrtmax/realtime": { "title": "Realtime Info", "order": 6, "action": { "type": "view", "path": "wrtmax/realtime" } },
+	"admin/wrtmax/memory": { "title": "Free Memory", "order": 7, "action": { "type": "view", "path": "wrtmax/memory" } },
+	"admin/wrtmax/services": { "title": "Services", "order": 8, "action": { "type": "view", "path": "wrtmax/services" } },
+	"admin/wrtmax/diagnostics": { "title": "Diagnostics", "order": 9, "action": { "type": "view", "path": "wrtmax/diagnostics" } }
+}

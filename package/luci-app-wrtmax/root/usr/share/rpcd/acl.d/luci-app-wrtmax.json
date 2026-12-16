@@ -1,0 +1,26 @@
+{
+	"luci-app-wrtmax": {
+		"description": "Grant access to the WrtMax dashboard and Quick Setup",
+		"read": {
+			"ubus": {
+				"wrtmax": ["qs_get", "text", "services", "tftp_get"],
+				"system": ["board", "info"],
+				"luci-rpc": ["getDHCPLeases", "getWirelessDevices", "getNetworkDevices"],
+				"luci": ["getMountPoints"],
+				"iwinfo": ["assoclist"],
+				"network.interface.lan": ["status"],
+				"file": ["read"]
+			},
+			"file": {
+				"/proc/sys/net/netfilter/nf_conntrack_count": ["read"],
+				"/proc/meminfo": ["read"]
+			},
+			"uci": ["system", "network", "wireless", "dhcp"]
+		},
+		"write": {
+			"ubus": {
+				"wrtmax": ["qs_save", "diag", "service_action", "tftp_set"]
+			}
+		}
+	}
+}
