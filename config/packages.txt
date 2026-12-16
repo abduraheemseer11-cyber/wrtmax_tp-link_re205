@@ -5,13 +5,13 @@ luci-base
 luci-mod-admin-full
 luci-app-firewall
 luci-theme-bootstrap
+luci-theme-argon
 uhttpd
 uhttpd-mod-ubus
 libustream-mbedtls
 px5g-mbedtls
 rpcd-mod-rrdns
 relayd
-luci-theme-wrtmax
 luci-app-wrtmax
 
 # Not needed on a LAN-only, IPv4-only access point
