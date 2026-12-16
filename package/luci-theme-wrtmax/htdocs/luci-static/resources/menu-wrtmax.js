@@ -26,17 +26,12 @@ function icon(name) {
 	s.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + I[name] + '</svg>';
 	return s.firstChild;
 }
-
 function node(tree, path) {
 	var n = tree;
 	path.split('/').forEach(function(p) { n = n && n.children ? n.children[p] : null; });
 	return n;
 }
-
-function getDark() {
-	return document.documentElement.getAttribute('data-darkmode') === 'true';
-}
-
+function getDark() { return document.documentElement.getAttribute('data-darkmode') === 'true'; }
 function setDark(on) {
 	document.documentElement.setAttribute('data-darkmode', on ? 'true' : 'false');
 	try { localStorage.setItem('wrtmax-dark', on ? 'true' : 'false'); } catch (e) {}
@@ -54,16 +49,12 @@ return baseclass.extend({
 
 		var link = function(path, label, ic) {
 			if (!node(tree, path)) return null;
-			var a = E('a', {
-				'href': L.url(path),
-				'title': label,
-				'click': close
-			}, (ic ? [ icon(ic) ] : []).concat([ E('span', { 'class': 'wm-label' }, label) ]));
+			var a = E('a', { 'href': L.url(path), 'title': label, 'click': close },
+				(ic ? [ icon(ic) ] : []).concat([ E('span', { 'class': 'wm-label' }, label) ]));
 			if ((here === path || here.indexOf(path + '/') === 0) && (!best || path.length > best.path.length))
 				best = { a: a, path: path, label: label };
 			return a;
 		};
-
 		var children = function(path, skip) {
 			var n = node(tree, path);
 			if (!n) return [];
@@ -71,7 +62,6 @@ return baseclass.extend({
 				.filter(function(c) { return (skip || []).indexOf(c.name) < 0; })
 				.map(function(c) { return link(path + '/' + c.name, _(c.title)); });
 		};
-
 		var group = function(label, ic, links) {
 			links = links.filter(function(x) { return x; });
 			if (!links.length) return null;
@@ -101,64 +91,52 @@ return baseclass.extend({
 			link('admin/logout', 'Log out', 'logout')
 		].filter(function(x) { return x; });
 
-		if (best) {
-			best.a.classList.add('active');
-			title = best.label;
-		}
+		if (best) { best.a.classList.add('active'); title = best.label; }
 		items.forEach(function(it) {
 			if (it.tagName === 'DETAILS' && best && it.contains(best.a)) it.open = true;
 		});
 
-		/* Sidebar */
+		/* Sidebar with brand-info */
 		var side = E('aside', { 'class': 'wm-side' }, [
 			E('div', { 'class': 'wm-brand' }, [
 				E('img', { 'src': '/luci-static/wrtmax/logo.png', 'alt': 'WrtMax' }),
-				E('b', {}, 'WrtMax'),
-				E('span', {}, 'TP-Link RE205')
+				E('div', { 'class': 'wm-brand-info' }, [
+					E('b', {}, 'WrtMax'),
+					E('span', {}, 'TP-Link RE205')
+				])
 			]),
 			E('nav', { 'class': 'wm-nav' }, items),
-			E('div', { 'class': 'wm-support' }, 'WrtMax Firmware Solutions · 776 538 297')
+			E('div', { 'class': 'wm-support' }, 'WrtMax Firmware · 776 538 297')
 		]);
 
-		/* Top bar buttons */
+		/* Top bar */
 		var burger = E('button', {
-			'type': 'button',
-			'class': 'wm-burger',
-			'aria-label': 'Menu',
+			'type': 'button', 'class': 'wm-burger', 'aria-label': 'Menu',
 			'click': function() { document.body.classList.toggle('wm-open'); }
 		});
 		burger.innerHTML = SVG.menu;
 
 		var collapseBtn = E('button', {
-			'type': 'button',
-			'class': 'wm-icon-btn wm-collapse',
-			'title': 'Collapse menu',
-			'aria-label': 'Collapse menu',
+			'type': 'button', 'class': 'wm-icon-btn wm-collapse',
+			'title': 'Collapse menu', 'aria-label': 'Collapse menu',
 			'click': function() { document.body.classList.toggle('wm-collapsed'); }
 		});
 		collapseBtn.innerHTML = SVG.collapse;
 
 		var darkBtn = E('button', {
-			'type': 'button',
-			'class': 'wm-icon-btn wm-dark',
-			'title': 'Toggle dark mode',
-			'aria-label': 'Toggle dark mode'
+			'type': 'button', 'class': 'wm-icon-btn wm-dark',
+			'title': 'Toggle dark mode', 'aria-label': 'Toggle dark mode'
 		});
 		var updateDark = function() {
 			var dark = getDark();
 			darkBtn.innerHTML = dark ? SVG.sun : SVG.moon;
 			darkBtn.setAttribute('aria-pressed', dark ? 'true' : 'false');
 		};
-		darkBtn.addEventListener('click', function() {
-			setDark(!getDark());
-			updateDark();
-		});
+		darkBtn.addEventListener('click', function() { setDark(!getDark()); updateDark(); });
 		updateDark();
 
 		var refresh = E('button', {
-			'type': 'button',
-			'class': 'wm-refresh',
-			'title': 'Reload this page',
+			'type': 'button', 'class': 'wm-refresh', 'title': 'Reload this page',
 			'click': function() { location.reload(); }
 		});
 		var setState = function(on) {
@@ -175,13 +153,16 @@ return baseclass.extend({
 		actions.appendChild(darkBtn);
 		actions.appendChild(refresh);
 
-		var top = E('div', { 'class': 'wm-top' }, [
-			burger,
-			collapseBtn,
-			E('span', { 'class': 'wm-title' }, 'WrtMax'),
-			title ? E('span', { 'class': 'wm-page' }, title) : '',
-			actions
+		/* Breadcrumb: WrtMax / Page */
+		var crumb = E('div', { 'class': 'wm-breadcrumb' }, [
+			E('span', { 'class': 'wm-title' }, 'WrtMax')
 		]);
+		if (title) {
+			crumb.appendChild(E('span', { 'class': 'wm-sep' }, '/'));
+			crumb.appendChild(E('span', { 'class': 'wm-page' }, title));
+		}
+
+		var top = E('div', { 'class': 'wm-top' }, [ burger, collapseBtn, crumb, actions ]);
 
 		document.body.appendChild(side);
 		document.body.appendChild(top);
