@@ -1,4 +1,5 @@
-/* WrtMax — Argon-style white sidebar layout, WrtMax purple accent + logo. */
+/* WrtMax — Argon-style white sidebar layout, WrtMax purple accent + logo.
+   Fixed: select/cbi-dropdown vertical clipping, CBI padding, mobile spacing. */
 @import url(/luci-static/bootstrap/cascade.css);
 
 :root {
@@ -331,7 +332,7 @@ body.wrtmax #tabmenu { margin-bottom: 20px; }
 	transition: opacity .25s, visibility .25s;
 }
 
-/* ===== Content / Cards (Argon style) ===== */
+/* ===== Content / Cards ===== */
 body.wrtmax h2 {
 	font-size: 22px;
 	font-weight: 600;
@@ -363,6 +364,31 @@ body.wrtmax .cbi-section > h3 {
 	padding: 18px 24px;
 	border-bottom: 1px solid var(--wm-border);
 	background: none;
+}
+
+/* Standard CBI rows inside sections need inner padding (fixes flush-to-edge) */
+body.wrtmax .cbi-section > .cbi-value {
+	padding: 14px 24px !important;
+	margin: 0 !important;
+	border-bottom: 1px solid var(--wm-border);
+	box-sizing: border-box;
+	height: auto !important;
+	min-height: 0 !important;
+	display: block !important;
+}
+body.wrtmax .cbi-section > .cbi-value:last-child { border-bottom: 0; }
+body.wrtmax .cbi-section-descr,
+body.wrtmax .cbi-section > .cbi-page-actions {
+	padding: 14px 24px !important;
+	margin: 0 !important;
+	box-sizing: border-box;
+}
+body.wrtmax .cbi-section > .cbi-page-actions {
+	border-top: 1px solid var(--wm-border);
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+	position: static !important;
 }
 
 .wm-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 24px; }
@@ -493,32 +519,142 @@ body.wrtmax .cbi-section > h3 {
 .wm-dot-rx { background: var(--wm-primary); }
 .wm-dot-tx { background: var(--wm-blue); }
 
-/* ===== Forms ===== */
+/* ===== Forms / Inputs (FIXED CLIPPING) ===== */
 body.wrtmax input[type=text],
 body.wrtmax input[type=password],
 body.wrtmax input[type=number],
 body.wrtmax input[type=email],
 body.wrtmax input[type=url],
 body.wrtmax input[type=search],
-body.wrtmax select,
 body.wrtmax textarea {
-	border-radius: 6px;
-	border: 1px solid var(--wm-border);
-	box-shadow: none;
-	background-color: var(--wm-surface);
-	color: var(--wm-text);
-	padding: 10px 12px;
-	font-size: 13px;
+	box-sizing: border-box !important;
+	height: auto !important;
+	min-height: 40px !important;
+	line-height: 1.4 !important;
+	padding: 8px 12px !important;
+	border-radius: 6px !important;
+	border: 1px solid var(--wm-border) !important;
+	box-shadow: none !important;
+	background-color: var(--wm-surface) !important;
+	color: var(--wm-text) !important;
+	font-size: 13px !important;
 	transition: border-color .15s, box-shadow .15s;
 }
+
+/* Native select: reset fixed height/line-height from bootstrap */
+body.wrtmax select {
+	box-sizing: border-box !important;
+	height: auto !important;
+	min-height: 40px !important;
+	line-height: 1.4 !important;
+	padding: 8px 30px 8px 12px !important;
+	border-radius: 6px !important;
+	border: 1px solid var(--wm-border) !important;
+	box-shadow: none !important;
+	background-color: var(--wm-surface) !important;
+	color: var(--wm-text) !important;
+	font-size: 13px !important;
+	appearance: auto;
+}
+
 body.wrtmax input:focus,
 body.wrtmax select:focus,
 body.wrtmax textarea:focus {
-	border-color: var(--wm-primary);
-	box-shadow: 0 0 0 3px rgba(124,58,237,.12);
+	border-color: var(--wm-primary) !important;
+	box-shadow: 0 0 0 3px rgba(124,58,237,.12) !important;
 	outline: none;
 }
 
+/* LuCI custom dropdown: preserve inline-flex, do NOT force block */
+body.wrtmax .cbi-dropdown {
+	display: inline-flex !important;
+	align-items: center !important;
+	box-sizing: border-box !important;
+	height: auto !important;
+	min-height: 40px !important;
+	line-height: 1.4 !important;
+	padding: 0 12px !important;
+	background: var(--wm-surface) !important;
+	border: 1px solid var(--wm-border) !important;
+	border-radius: 6px !important;
+	color: var(--wm-text) !important;
+	font-size: 13px !important;
+}
+body.wrtmax .cbi-dropdown > ul {
+	display: flex !important;
+	align-items: center !important;
+	height: auto !important;
+	line-height: 1.4 !important;
+	margin: 0 !important;
+	padding: 0 !important;
+	background: transparent !important;
+	border: 0 !important;
+	border-radius: 0 !important;
+	box-shadow: none !important;
+}
+body.wrtmax .cbi-dropdown > ul > li {
+	display: flex !important;
+	align-items: center !important;
+	height: auto !important;
+	min-height: 0 !important;
+	line-height: 1.4 !important;
+	padding: 8px 0 !important;
+	margin: 0 !important;
+	box-sizing: border-box !important;
+}
+/* Style only when OPEN */
+body.wrtmax .cbi-dropdown.open > ul {
+	background: var(--wm-surface) !important;
+	border: 1px solid var(--wm-border) !important;
+	border-radius: 8px !important;
+	box-shadow: 0 10px 30px rgba(0,0,0,.15) !important;
+	padding: 4px 0 !important;
+}
+body.wrtmax .cbi-dropdown.open > ul > li {
+	display: block !important;
+	padding: 8px 12px !important;
+}
+body.wrtmax .cbi-dropdown > ul > li:hover,
+body.wrtmax .cbi-dropdown > ul > li[selected] {
+	background: var(--wm-surface-2) !important;
+	color: var(--wm-primary) !important;
+}
+
+/* Checkboxes: clean, no huge native sizing */
+body.wrtmax input[type=checkbox],
+body.wrtmax input[type=radio] {
+	width: 18px !important;
+	height: 18px !important;
+	min-height: 0 !important;
+	padding: 0 !important;
+	margin: 0 !important;
+	accent-color: var(--wm-primary);
+	vertical-align: middle;
+}
+
+/* CBI value rows (desktop) */
+body.wrtmax .cbi-value {
+	height: auto !important;
+	min-height: 0 !important;
+}
+body.wrtmax .cbi-value-title {
+	color: var(--wm-heading);
+	font-weight: 600;
+	font-size: 12.5px;
+}
+body.wrtmax .cbi-value-field {
+	height: auto !important;
+	min-height: 0 !important;
+	line-height: 1.5 !important;
+}
+body.wrtmax .cbi-value-description {
+	color: var(--wm-muted);
+	font-size: 12px;
+	line-height: 1.5;
+	margin-top: 6px;
+}
+
+/* Fields from custom JS views (.wm-field etc.) */
 .wm-field { display: flex; flex-direction: column; gap: 8px; margin: 0 0 18px; max-width: 520px; }
 .wm-field > span { font-size: 12px; font-weight: 600; color: var(--wm-heading); }
 .wm-field input:not([type=checkbox]),
@@ -716,29 +852,7 @@ body.wrtmax .cbi-button-negative:hover {
 body.wrtmax .btn:disabled,
 body.wrtmax .cbi-button:disabled { opacity: .5; cursor: not-allowed; }
 
-/* CBI base */
-body.wrtmax .cbi-value { padding: 12px 0; }
-body.wrtmax .cbi-value-title { color: var(--wm-heading); font-weight: 600; font-size: 12.5px; }
-body.wrtmax .cbi-value-description { color: var(--wm-muted); font-size: 12px; line-height: 1.5; }
-body.wrtmax .cbi-dropdown {
-	background: var(--wm-surface) !important;
-	border: 1px solid var(--wm-border) !important;
-	border-radius: 6px !important;
-	color: var(--wm-text) !important;
-}
-body.wrtmax .cbi-dropdown > ul {
-	background: var(--wm-surface) !important;
-	border-color: var(--wm-border) !important;
-	color: var(--wm-text) !important;
-	border-radius: 8px !important;
-	box-shadow: 0 10px 30px rgba(0,0,0,.15) !important;
-}
-body.wrtmax .cbi-dropdown > ul > li:hover,
-body.wrtmax .cbi-dropdown > ul > li[selected] {
-	background: var(--wm-surface-2) !important;
-	color: var(--wm-primary) !important;
-}
-
+/* CBI tabs */
 body.wrtmax .cbi-tabmenu {
 	border-bottom: 1px solid var(--wm-border);
 	margin-bottom: 20px !important;
@@ -755,6 +869,7 @@ body.wrtmax .cbi-tabmenu > li.cbi-tab > a {
 	border-bottom-color: var(--wm-primary);
 	font-weight: 600;
 }
+
 body.wrtmax .cbi-modal {
 	background: var(--wm-surface) !important;
 	color: var(--wm-text) !important;
@@ -784,10 +899,11 @@ body.wrtmax .cbi-modal .cbi-modal-footer {
 	body.wm-collapsed .wm-nav a.active::before { display: none; }
 }
 
-/* Responsive */
 @media (max-width: 1100px) {
 	.wm-stats { grid-template-columns: repeat(2, minmax(0,1fr)); }
 }
+
+/* ===== Mobile responsive ===== */
 @media (max-width: 900px) {
 	.wm-side { transform: translateX(-102%); width: min(280px, 84vw); }
 	body.wm-open .wm-side { transform: none; }
@@ -811,37 +927,62 @@ body.wrtmax .cbi-modal .cbi-modal-footer {
 	}
 	body.wrtmax footer { margin-left: 0; padding: 0 12px 20px; }
 
-	body.wrtmax .cbi-value {
+	/* CBI rows: label above field, compact */
+	body.wrtmax .cbi-section > .cbi-value {
+		padding: 12px 16px !important;
 		display: block !important;
 		width: 100% !important;
-		padding: 10px 0 !important;
+		height: auto !important;
+		min-height: 0 !important;
+		box-sizing: border-box !important;
 	}
 	body.wrtmax .cbi-value-title {
 		display: block !important;
 		width: 100% !important;
+		max-width: 100% !important;
 		float: none !important;
 		text-align: left !important;
-		padding: 0 0 8px !important;
+		padding: 0 0 8px 0 !important;
 		margin: 0 !important;
+		min-width: 0 !important;
+		box-sizing: border-box !important;
 	}
 	body.wrtmax .cbi-value-field {
 		display: block !important;
 		width: 100% !important;
+		max-width: 100% !important;
 		float: none !important;
 		margin: 0 !important;
 		padding: 0 !important;
+		min-width: 0 !important;
+		height: auto !important;
+		min-height: 0 !important;
+		line-height: 1.5 !important;
+		box-sizing: border-box !important;
 	}
-	body.wrtmax .cbi-value-field > div {
+
+	/* Stack multi-column grid fields, BUT do not touch .cbi-dropdown! */
+	body.wrtmax .cbi-value-field > div:not(.cbi-dropdown) {
 		display: block !important;
 		grid-template-columns: 1fr !important;
 		width: 100% !important;
+		max-width: 100% !important;
+		height: auto !important;
+		min-height: 0 !important;
+		box-sizing: border-box !important;
 	}
-	body.wrtmax .cbi-value-field > div > div {
+	body.wrtmax .cbi-value-field > div:not(.cbi-dropdown) > div {
 		display: block !important;
 		width: 100% !important;
+		max-width: 100% !important;
 		min-width: 0 !important;
+		height: auto !important;
+		min-height: 0 !important;
+		box-sizing: border-box !important;
 		margin-bottom: 10px !important;
 	}
+
+	/* Full-width controls on mobile */
 	body.wrtmax .cbi-value-field input:not([type=checkbox]):not([type=radio]):not([type=submit]):not([type=button]):not([type=file]),
 	body.wrtmax .cbi-value-field select,
 	body.wrtmax .cbi-value-field textarea,
@@ -852,7 +993,11 @@ body.wrtmax .cbi-modal .cbi-modal-footer {
 		min-width: 0 !important;
 		box-sizing: border-box !important;
 	}
+	body.wrtmax .cbi-value-field .cbi-dropdown {
+		display: flex !important;
+	}
 
+	/* Tabs scroll */
 	body.wrtmax .cbi-tabmenu,
 	body.wrtmax ul.tabs {
 		display: flex !important;
@@ -869,6 +1014,7 @@ body.wrtmax .cbi-modal .cbi-modal-footer {
 	body.wrtmax .cbi-tabmenu > li,
 	body.wrtmax ul.tabs > li { flex: 0 0 auto !important; white-space: nowrap !important; }
 
+	/* Tables scroll */
 	body.wrtmax .cbi-section table,
 	body.wrtmax table.table,
 	body.wrtmax table {
@@ -879,12 +1025,13 @@ body.wrtmax .cbi-modal .cbi-modal-footer {
 		-webkit-overflow-scrolling: touch;
 	}
 
-	body.wrtmax .cbi-page-actions {
+	body.wrtmax .cbi-page-actions,
+	body.wrtmax .cbi-section > .cbi-page-actions {
 		position: static !important;
 		display: flex !important;
 		flex-wrap: wrap !important;
 		gap: 8px !important;
-		padding: 12px 0 !important;
+		padding: 12px 16px !important;
 		margin: 0 !important;
 		background: transparent !important;
 		box-shadow: none !important;
@@ -939,10 +1086,13 @@ body.wrtmax .cbi-modal .cbi-modal-footer {
 	.wm-top .wm-page { display: none; }
 	.wm-top-actions #indicators { max-width: 34vw; }
 }
+
 @media (max-width: 520px) {
 	body.wrtmax #maincontent.container,
 	body.wrtmax #maincontent { padding: 12px 8px !important; }
+	body.wrtmax .cbi-section > .cbi-value { padding: 12px 14px !important; }
 }
+
 @media (prefers-reduced-motion: reduce) {
 	* { transition: none !important; animation: none !important; }
 	}
