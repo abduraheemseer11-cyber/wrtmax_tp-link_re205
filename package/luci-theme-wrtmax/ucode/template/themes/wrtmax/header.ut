@@ -1,11 +1,17 @@
 {#
-  WrtMax theme header. The LuCI bootstrap header provides the document head and
-  the LuCI runtime; the WrtMax shell (sidebar, top bar, drawer) is then built by
-  resources/menu-wrtmax.js and styled by /luci-static/wrtmax/cascade.css.
+  WrtMax theme header (Argon-style shell).
+  Bootstrap header supplies the document head and LuCI runtime.
+  The WrtMax sidebar/topbar is built by menu-wrtmax.js.
 -#}
 {% include('themes/bootstrap/header') %}
 <script>
-	document.documentElement.setAttribute('data-darkmode', 'false');
+(function() {
+	var dark = false;
+	try { dark = localStorage.getItem('wrtmax-dark') === 'true'; } catch (e) {}
+	document.documentElement.setAttribute('data-darkmode', dark ? 'true' : 'false');
 	document.body.classList.add('wrtmax');
-	document.addEventListener('DOMContentLoaded', function() { L.require('menu-wrtmax'); });
+	document.addEventListener('DOMContentLoaded', function() {
+		L.require('menu-wrtmax');
+	});
+})();
 </script>
