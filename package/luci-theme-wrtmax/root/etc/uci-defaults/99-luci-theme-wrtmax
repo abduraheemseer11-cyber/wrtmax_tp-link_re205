@@ -1,8 +1,0 @@
-#!/bin/sh
-uci -q batch <<'UCI'
-set luci.themes.WrtMax='/luci-static/wrtmax'
-set luci.main.mediaurlbase='/luci-static/wrtmax'
-set luci.main.lang='en'
-commit luci
-UCI
-exit 0
